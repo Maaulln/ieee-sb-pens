@@ -1,4 +1,111 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# IEEE SB PENS
+
+Landing page + dashboard system untuk IEEE Student Branch Politeknik Elektronika Negeri Surabaya.
+
+## Tech Stack
+
+- Next.js `16.2.2` (App Router)
+- TypeScript
+- Tailwind CSS v4
+- Firebase (Auth + Firestore)
+- Cloudinary (image upload via server route)
+
+## Main Features
+
+### Landing Page
+- Hero, About, News, Achievements, Publications, Recent Activities, Members, Divisions, Footer
+- Data dinamis untuk:
+  - News
+  - Activities (published events)
+  - Members publik
+  - Publications
+  - Landing overview content
+- `View All` pages:
+  - `/news`
+  - `/activities`
+  - `/members`
+  - `/publications`
+
+### Dashboard (Role-based)
+- Role: `anggota` dan `koor`
+- Modul:
+  - Overview
+  - Manajemen Anggota
+  - Manajemen Kas
+  - Rekap Kontribusi
+  - Prestasi Anggota
+  - Events & Workshop
+  - Settings (theme, profile, photo upload, password)
+- Modul tambahan:
+  - WebDev content management (overview/news/achievements)
+  - Manajemen Publications (koor only)
+
+### Upload
+- Upload gambar lewat API server + Cloudinary:
+  - Profile photo
+  - News images
+  - Landing overview images
+- Auto-upload saat file dipilih.
+
+## Project Structure (high level)
+
+```txt
+src/
+  app/
+    api/
+      dashboard/
+      public/
+      upload/
+    dashboard/
+    news/
+    activities/
+    members/
+    publications/
+  components/
+  context/
+  lib/
+```
+
+## Environment Variables
+
+Isi `.env.local`:
+
+```bash
+# Firebase client
+NEXT_PUBLIC_FIREBASE_API_KEY=
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
+NEXT_PUBLIC_FIREBASE_APP_ID=
+
+# Firebase admin (server)
+FIREBASE_PROJECT_ID=
+FIREBASE_CLIENT_EMAIL=
+FIREBASE_PRIVATE_KEY=
+
+# Cloudinary
+CLOUDINARY_URL=cloudinary://<api_key>:<api_secret>@<cloud_name>
+```
+
+## Development
+
+```bash
+npm install
+npm run dev
+```
+
+## Build
+
+```bash
+npm run build
+npm run start
+```
+
+## Notes
+
+- Next.js 16: middleware/proxy behavior mengikuti file `src/proxy.ts`.
+- Untuk histori pengerjaan detail, lihat `PROJECT_HISTORY_HANDOFF.md`.
 
 ## Getting Started
 
