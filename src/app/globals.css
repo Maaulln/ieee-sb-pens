@@ -1,26 +1,135 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-bg-primary: #08080f;
+  --color-bg-secondary: #0d0d1a;
+  --color-bg-card: #0f0f1e;
+  --color-blue: #3b3bff;
+  --color-blue-light: #5c5cff;
+  --color-border: rgba(255, 255, 255, 0.1);
+  --color-border-strong: rgba(255, 255, 255, 0.15);
+
+  --font-orbitron: var(--font-orbitron);
+  --font-inter: var(--font-inter);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+* {
+  box-sizing: border-box;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: #08080f;
+  color: #ffffff;
+  font-family: var(--font-inter), sans-serif;
+  overflow-x: hidden;
 }
+
+:root {
+  --dashboard-bg: #08080f;
+  --dashboard-surface: #0d0d1a;
+  --dashboard-drawer: rgba(13, 13, 26, 0.98);
+}
+
+html[data-dashboard-theme="ieee-light"] {
+  --dashboard-bg: #151b2e;
+  --dashboard-surface: #1d2945;
+  --dashboard-drawer: rgba(29, 41, 69, 0.98);
+}
+
+::-webkit-scrollbar {
+  width: 4px;
+}
+::-webkit-scrollbar-track {
+  background: #0d0d1a;
+}
+::-webkit-scrollbar-thumb {
+  background: #3b3bff;
+  border-radius: 2px;
+}
+
+/* ── Ticker ─────────────────────────────── */
+@keyframes ticker {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.ticker-animate {
+  animation: ticker 25s linear infinite;
+  will-change: transform;
+}
+
+/* ── 3D Crystal Animations ───────────────── */
+
+/* Floating up-down */
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  33%       { transform: translateY(-18px) rotate(3deg); }
+  66%       { transform: translateY(8px) rotate(-2deg); }
+}
+
+@keyframes float-medium {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  40%       { transform: translateY(-12px) rotate(-4deg); }
+  70%       { transform: translateY(6px) rotate(2deg); }
+}
+
+@keyframes float-fast {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50%       { transform: translateY(-20px) rotate(5deg); }
+}
+
+/* Holographic shimmer – shifts the hue continuously */
+@keyframes holo-shimmer {
+  0%   { filter: hue-rotate(0deg) brightness(1); }
+  25%  { filter: hue-rotate(60deg) brightness(1.15); }
+  50%  { filter: hue-rotate(160deg) brightness(1.05); }
+  75%  { filter: hue-rotate(260deg) brightness(1.2); }
+  100% { filter: hue-rotate(360deg) brightness(1); }
+}
+
+/* Slow 3D spin (uses perspective on parent) */
+@keyframes spin-3d-left {
+  0%   { transform: perspective(600px) rotateY(0deg) rotateX(0deg); }
+  25%  { transform: perspective(600px) rotateY(-30deg) rotateX(10deg); }
+  50%  { transform: perspective(600px) rotateY(-60deg) rotateX(0deg); }
+  75%  { transform: perspective(600px) rotateY(-30deg) rotateX(-10deg); }
+  100% { transform: perspective(600px) rotateY(0deg) rotateX(0deg); }
+}
+
+@keyframes spin-3d-right {
+  0%   { transform: perspective(600px) rotateY(0deg) rotateZ(0deg); }
+  33%  { transform: perspective(600px) rotateY(25deg) rotateZ(-8deg); }
+  66%  { transform: perspective(600px) rotateY(50deg) rotateZ(5deg); }
+  100% { transform: perspective(600px) rotateY(0deg) rotateZ(0deg); }
+}
+
+@keyframes spin-3d-small {
+  0%   { transform: perspective(400px) rotateX(0deg) rotateY(0deg); }
+  50%  { transform: perspective(400px) rotateX(20deg) rotateY(40deg); }
+  100% { transform: perspective(400px) rotateX(0deg) rotateY(0deg); }
+}
+
+/* Glow pulse */
+@keyframes glow-pulse {
+  0%, 100% { opacity: 0.5; }
+  50%       { opacity: 1; }
+}
+
+/* Classes applied in component */
+.crystal-float-slow   { animation: float-slow 8s ease-in-out infinite; }
+.crystal-float-medium { animation: float-medium 6s ease-in-out infinite; }
+.crystal-float-fast   { animation: float-fast 5s ease-in-out infinite; }
+
+.crystal-holo         { animation: holo-shimmer 6s linear infinite; }
+.crystal-holo-slow    { animation: holo-shimmer 10s linear infinite; }
+.crystal-holo-offset  { animation: holo-shimmer 7s linear infinite; animation-delay: -3s; }
+
+.crystal-spin-left    { animation: spin-3d-left 12s ease-in-out infinite; }
+.crystal-spin-right   { animation: spin-3d-right 10s ease-in-out infinite; }
+.crystal-spin-small   { animation: spin-3d-small 8s ease-in-out infinite; }
+
+.crystal-glow         { animation: glow-pulse 3s ease-in-out infinite; }
