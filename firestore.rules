@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function myDivision() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.division;
+    }
+
+    function isKoor() {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "koor";
+    }
+
+    function isKoorDivision(division) {
+      return isKoor() && myDivision() == division;
+    }
+
+    function sameDivision(division) {
+      return isSignedIn() &&
+        myDivision() == division;
+    }
+
+    match /users/{uid} {
+      allow read: if request.auth.uid == uid || sameDivision(resource.data.division) || isKoorDivision(resource.data.division);
+      allow create: if request.auth.uid == uid || isKoorDivision(request.resource.data.division);
+      allow update: if (
+        request.auth.uid == uid &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.division == resource.data.division
+      ) || (
+        isKoorDivision(resource.data.division) &&
+        request.resource.data.division == resource.data.division
+      );
+      allow delete: if isKoorDivision(resource.data.division);
+    }
+
+    match /kas/{id} {
+      allow read: if isKoorDivision(resource.data.division);
+      allow create, update: if isKoorDivision(request.resource.data.division);
+      allow delete: if isKoorDivision(resource.data.division);
+    }
+
+    match /kontribusi/{id} {
+      allow read: if request.auth.uid == resource.data.userId || isKoorDivision(resource.data.division);
+      allow create, update: if isKoorDivision(request.resource.data.division);
+      allow delete: if isKoorDivision(resource.data.division);
+    }
+
+    match /prestasi/{id} {
+      allow read: if isSignedIn();
+      allow create, update: if isKoorDivision(request.resource.data.division);
+      allow delete: if isKoorDivision(resource.data.division);
+    }
+
+    match /events/{id} {
+      allow read: if resource.data.published == true || isSignedIn();
+      allow create, update: if isKoorDivision(request.resource.data.division);
+      allow delete: if isKoorDivision(resource.data.division);
+    }
+
+    match /publicMembers/{uid} {
+      allow read: if true;
+      allow create, update: if request.auth.uid == uid || isKoor();
+      allow delete: if request.auth.uid == uid || isKoor();
+    }
+
+    match /nrpIndex/{nrp} {
+      allow read: if true;
+      allow create, update: if isKoor() || (isSignedIn() && request.resource.data.email == request.auth.token.email);
+      allow delete: if isKoor();
+    }
+  }
+}
