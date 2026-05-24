@@ -1,25 +1,16 @@
 import { NextResponse } from "next/server";
-import { adminDb } from "@/lib/server/firebaseAdmin";
+import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
 import { landingPublications } from "@/lib/landingPublications";
 
-type PublicationRow = {
-  id: string;
-  title: string;
-  type: string;
-  year: string;
-  href: string;
-  published?: boolean;
-};
-
 export async function GET() {
-  const snap = await adminDb().collection("landingPublications").get();
-  const rows = snap.docs
-    .map((d) => ({ id: d.id, ...(d.data() as Omit<PublicationRow, "id">) }))
-    .filter((item) => item.published !== false)
-    .sort((a, b) => Number(b.year || 0) - Number(a.year || 0));
+  const { data } = await supabaseAdmin
+    .from("landing_publications")
+    .select("*")
+    .eq("published", true)
+    .order("year", { ascending: false });
 
-  if (rows.length > 0) {
-    return NextResponse.json({ rows });
+  if (data && data.length > 0) {
+    return NextResponse.json({ rows: data });
   }
 
   return NextResponse.json({

@@ -1,17 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminDb } from "@/lib/server/firebaseAdmin";
+import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
 import { assertKoor, getRequestContext, toJsonError } from "@/lib/server/dashboardApi";
 
 export async function GET(req: NextRequest) {
   try {
     const ctx = await getRequestContext(req);
-    const queryRef =
-      ctx.profile.role === "koor"
-        ? adminDb().collection("events").where("division", "==", ctx.profile.division || "")
-        : adminDb().collection("events");
-    const snap = await queryRef.get();
-    const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    return NextResponse.json({ rows });
+    const query = ctx.profile.role === "koor"
+      ? supabaseAdmin.from("events").select("*").eq("division", ctx.profile.division || "")
+      : supabaseAdmin.from("events").select("*");
+    const { data: rows } = await query;
+    return NextResponse.json({ rows: rows || [] });
   } catch (error) {
     return toJsonError(error);
   }
@@ -37,8 +35,9 @@ export async function POST(req: NextRequest) {
       published: Boolean(body.published),
       createdAt: new Date().toISOString(),
     };
-    const ref = await adminDb().collection("events").add(payload);
-    return NextResponse.json({ ok: true, id: ref.id });
+    const { data: row, error } = await supabaseAdmin.from("events").insert(payload).select("id").single();
+    if (error) throw new Error(error.message);
+    return NextResponse.json({ ok: true, id: row.id });
   } catch (error) {
     return toJsonError(error);
   }

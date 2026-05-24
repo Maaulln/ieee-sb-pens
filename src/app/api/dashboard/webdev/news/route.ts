@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminDb } from "@/lib/server/firebaseAdmin";
+import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
 import { assertWebDevDivision, getRequestContext, toJsonError } from "@/lib/server/dashboardApi";
 
 export async function GET(req: NextRequest) {
   try {
     const ctx = await getRequestContext(req);
     assertWebDevDivision(ctx);
-    const snap = await adminDb().collection("landingNews").get();
-    const rows = snap.docs
-      .map((d) => ({ id: d.id, ...d.data() }))
-      .sort((a, b) => Date.parse(String((b as { date?: string }).date || "")) - Date.parse(String((a as { date?: string }).date || "")));
-    return NextResponse.json({ rows });
+    const { data: rows } = await supabaseAdmin
+      .from("landing_news")
+      .select("*")
+      .order("date", { ascending: false });
+    return NextResponse.json({ rows: rows || [] });
   } catch (error) {
     return toJsonError(error);
   }
@@ -54,8 +54,9 @@ export async function POST(req: NextRequest) {
       updatedByRole: ctx.profile.role,
     };
 
-    const ref = await adminDb().collection("landingNews").add(payload);
-    return NextResponse.json({ ok: true, id: ref.id });
+    const { data: row, error } = await supabaseAdmin.from("landing_news").insert(payload).select("id").single();
+    if (error) throw new Error(error.message);
+    return NextResponse.json({ ok: true, id: row.id });
   } catch (error) {
     return toJsonError(error);
   }

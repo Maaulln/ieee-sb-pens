@@ -1,14 +1,14 @@
 "use client";
 
-import { auth } from "@/lib/firebase";
+import { supabase } from "@/lib/supabase";
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const user = auth.currentUser;
-  if (!user) {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) {
     throw new Error("UNAUTHORIZED");
   }
 
-  const token = await user.getIdToken();
+  const token = session.access_token;
   const headers = new Headers(init.headers || {});
   headers.set("Authorization", `Bearer ${token}`);
   if (!headers.has("Content-Type") && !(init.body instanceof FormData)) {

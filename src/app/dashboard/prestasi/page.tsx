@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import type { AchievementItem, UserProfile } from "@/lib/dashboard";
 import ActionToast from "@/components/dashboard/ActionToast";
@@ -37,12 +37,11 @@ export default function PrestasiPage() {
     attachment: "",
   });
 
-  const loadAll = async () => {
+  const loadAll = useCallback(async () => {
     setLoading(true);
     try {
       const data = await apiRequest<{ items: AchievementItem[]; users: UserProfile[] }>("/api/dashboard/prestasi");
-      const prestasi = (data.items || [])
-        .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+      const prestasi = (data.items || []).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
       setItems(prestasi);
       setUsers(data.users || []);
     } catch {
@@ -51,11 +50,11 @@ export default function PrestasiPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadAll();
-  }, [isKoor, profile?.division]);
+  }, [loadAll]);
 
   const resetForm = () => {
     setEditingId(null);
@@ -139,16 +138,19 @@ export default function PrestasiPage() {
     }));
   };
 
-  const mapMemberNames = (memberIds: string[]) => {
-    if (!isKoor) {
-      return `${memberIds.length} anggota`;
-    }
+  const mapMemberNames = useCallback(
+    (memberIds: string[]) => {
+      if (!isKoor) {
+        return `${memberIds.length} anggota`;
+      }
 
-    return memberIds
-      .map((id) => users.find((userItem) => userItem.uid === id)?.name)
-      .filter(Boolean)
-      .join(", ");
-  };
+      return memberIds
+        .map((id) => users.find((userItem) => userItem.uid === id)?.name)
+        .filter(Boolean)
+        .join(", ");
+    },
+    [isKoor, users],
+  );
 
   const searchedItems = useMemo(() => {
     const keyword = search.trim().toLowerCase();
@@ -163,7 +165,7 @@ export default function PrestasiPage() {
         memberNames.includes(keyword)
       );
     });
-  }, [items, search, users, isKoor]);
+  }, [items, search, mapMemberNames]);
 
   const pagedItems = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE;

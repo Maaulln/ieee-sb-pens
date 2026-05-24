@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { adminAuth, adminDb } from "@/lib/server/firebaseAdmin";
+import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
 
 type Role = "anggota" | "koor";
 
@@ -33,17 +33,32 @@ export async function getRequestContext(req: NextRequest): Promise<RequestContex
     throw new ApiError("Unauthorized", 401);
   }
 
-  const decoded = await adminAuth().verifyIdToken(token);
-  const userSnap = await adminDb().collection("users").doc(decoded.uid).get();
-  if (!userSnap.exists) {
+  const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
+  if (error || !user) {
+    throw new ApiError("Unauthorized", 401);
+  }
+
+  const { data: profile } = await supabaseAdmin
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+
+  if (!profile) {
     throw new ApiError("Profil pengguna tidak ditemukan.", 404);
   }
 
-  const data = userSnap.data() as RequestContext["profile"];
   return {
-    uid: decoded.uid,
+    uid: user.id,
     profile: {
-      ...data,
+      uid: user.id,
+      name: profile.name,
+      email: profile.email,
+      nrp: profile.nrp,
+      role: profile.role as Role,
+      division: profile.division,
+      photoURL: profile.photoURL,
+      createdAt: profile.createdAt,
     },
   };
 }

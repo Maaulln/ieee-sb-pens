@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import type { ContributionItem, EventItem, UserProfile } from "@/lib/dashboard";
 import ActionToast from "@/components/dashboard/ActionToast";
@@ -35,7 +35,7 @@ export default function KontribusiPage() {
     catatan: "",
   });
 
-  const loadAll = async () => {
+  const loadAll = useCallback(async () => {
     if (user === null || profile === null) {
       return;
     }
@@ -69,11 +69,11 @@ export default function KontribusiPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user, profile, isKoor]);
 
   useEffect(() => {
     loadAll();
-  }, [user, profile, isKoor]);
+  }, [loadAll]);
 
   const koorRows = useMemo(() => {
     let temp = rows;
@@ -106,8 +106,14 @@ export default function KontribusiPage() {
     });
   }, [events, rows, user, eventFilter]);
 
-  const getEventName = (id: string) => events.find((item) => item.id === id)?.title || "Event tidak ditemukan";
-  const getMemberName = (id: string) => users.find((item) => item.uid === id)?.name || "User tidak ditemukan";
+  const getEventName = useCallback(
+    (id: string) => events.find((item) => item.id === id)?.title || "Event tidak ditemukan",
+    [events],
+  );
+  const getMemberName = useCallback(
+    (id: string) => users.find((item) => item.uid === id)?.name || "User tidak ditemukan",
+    [users],
+  );
 
   const renderedRows = isKoor ? koorRows : anggotaRows;
   const searchedRows = useMemo(() => {
@@ -120,7 +126,7 @@ export default function KontribusiPage() {
       const note = (row.catatan || "").toLowerCase();
       return eventName.includes(keyword) || memberName.includes(keyword) || status.includes(keyword) || note.includes(keyword);
     });
-  }, [renderedRows, search, events, users]);
+  }, [renderedRows, search, getEventName, getMemberName]);
 
   const pagedRows = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE;

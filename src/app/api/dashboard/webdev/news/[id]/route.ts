@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminDb } from "@/lib/server/firebaseAdmin";
+import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
 import { assertWebDevDivision, getRequestContext, toJsonError } from "@/lib/server/dashboardApi";
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -36,7 +36,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
     if (body.image !== undefined) patch.image = String(body.image || "");
     if (body.published !== undefined) patch.published = Boolean(body.published);
-    await adminDb().collection("landingNews").doc(id).update(patch);
+    await supabaseAdmin.from("landing_news").update(patch).eq("id", id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return toJsonError(error);
@@ -48,7 +48,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     const ctx = await getRequestContext(req);
     assertWebDevDivision(ctx);
     const { id } = await params;
-    await adminDb().collection("landingNews").doc(id).delete();
+    await supabaseAdmin.from("landing_news").delete().eq("id", id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return toJsonError(error);

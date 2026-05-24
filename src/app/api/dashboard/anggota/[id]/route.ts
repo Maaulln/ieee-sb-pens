@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminDb } from "@/lib/server/firebaseAdmin";
+import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
 import { assertKoor, assertKoorDivision, getRequestContext, toJsonError } from "@/lib/server/dashboardApi";
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -7,10 +7,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const ctx = await getRequestContext(req);
     assertKoor(ctx);
     const { id } = await params;
-    const targetRef = adminDb().collection("users").doc(id);
-    const target = await targetRef.get();
-    if (!target.exists) return NextResponse.json({ error: "User tidak ditemukan." }, { status: 404 });
-    assertKoorDivision(ctx, String((target.data() as { division?: string }).division || ""));
+    const { data: target } = await supabaseAdmin.from("profiles").select("division").eq("id", id).single();
+    if (!target) return NextResponse.json({ error: "User tidak ditemukan." }, { status: 404 });
+    assertKoorDivision(ctx, String(target.division || ""));
 
     const body = (await req.json()) as {
       name: string;
@@ -27,15 +26,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       division: ctx.profile.division || "",
     };
 
-    await targetRef.update(patch);
-    await adminDb().collection("publicMembers").doc(id).set(
-      {
-        name: patch.name,
-        role: patch.role === "koor" ? "Koordinator" : "Anggota",
-        division: patch.division,
-      },
-      { merge: true },
-    );
+    await supabaseAdmin.from("profiles").update(patch).eq("id", id);
+    await supabaseAdmin.from("public_members").upsert({
+      id,
+      name: patch.name,
+      role: patch.role === "koor" ? "Koordinator" : "Anggota",
+      division: patch.division,
+    });
 
     return NextResponse.json({ ok: true });
   } catch (error) {
@@ -48,13 +45,12 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     const ctx = await getRequestContext(req);
     assertKoor(ctx);
     const { id } = await params;
-    const targetRef = adminDb().collection("users").doc(id);
-    const target = await targetRef.get();
-    if (!target.exists) return NextResponse.json({ error: "User tidak ditemukan." }, { status: 404 });
-    assertKoorDivision(ctx, String((target.data() as { division?: string }).division || ""));
+    const { data: target } = await supabaseAdmin.from("profiles").select("division").eq("id", id).single();
+    if (!target) return NextResponse.json({ error: "User tidak ditemukan." }, { status: 404 });
+    assertKoorDivision(ctx, String(target.division || ""));
 
-    await targetRef.delete();
-    await adminDb().collection("publicMembers").doc(id).delete();
+    await supabaseAdmin.from("profiles").delete().eq("id", id);
+    await supabaseAdmin.from("public_members").delete().eq("id", id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return toJsonError(error);

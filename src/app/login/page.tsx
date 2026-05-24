@@ -4,12 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { signInWithEmailAndPassword } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
-
-const isDevBypassEmailVerification =
-  process.env.NEXT_PUBLIC_DEV_BYPASS_EMAIL_VERIFICATION === "true";
+import { supabase } from "@/lib/supabase";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -24,21 +19,30 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      // Find email by NRP from public index
       const nrpValue = nrp.trim();
-      const indexSnap = await getDoc(doc(db, "nrpIndex", nrpValue));
-      if (!indexSnap.exists()) {
+      const { data: nrpRow, error: nrpError } = await supabase
+        .from("nrp_index")
+        .select("email")
+        .eq("nrp", nrpValue)
+        .single();
+
+      if (nrpError || !nrpRow) {
         setError("NRP tidak ditemukan.");
         setLoading(false);
         return;
       }
 
-      const email = String(indexSnap.data().email || "");
-      const credential = await signInWithEmailAndPassword(auth, email, password);
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: nrpRow.email,
+        password,
+      });
 
-      if (!credential.user.emailVerified && !isDevBypassEmailVerification) {
-        setError("Email belum diverifikasi. Cek inbox kamu.");
-        await auth.signOut();
+      if (signInError) {
+        if (signInError.message.toLowerCase().includes("email not confirmed")) {
+          setError("Email belum diverifikasi. Cek inbox kamu.");
+        } else {
+          setError("NRP atau password salah.");
+        }
         setLoading(false);
         return;
       }
@@ -54,7 +58,6 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-[#08080f] flex items-center justify-center px-4">
       <div className="w-full max-w-md">
-        {/* Logo */}
         <div className="flex flex-col items-center mb-8">
           <Link href="/">
             <Image src="/logo.png" alt="IEEE SB PENS" width={48} height={48} className="brightness-0 invert mb-3" />

@@ -1,24 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminDb } from "@/lib/server/firebaseAdmin";
+import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
 import { assertKoor, getRequestContext, toJsonError } from "@/lib/server/dashboardApi";
 
 export async function GET(req: NextRequest) {
   try {
     const ctx = await getRequestContext(req);
-    const prestasiQuery =
-      ctx.profile.role === "koor"
-        ? adminDb().collection("prestasi").where("division", "==", ctx.profile.division || "")
-        : adminDb().collection("prestasi");
-    const prestasiSnap = await prestasiQuery.get();
-    const items = prestasiSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const query = ctx.profile.role === "koor"
+      ? supabaseAdmin.from("prestasi").select("*").eq("division", ctx.profile.division || "")
+      : supabaseAdmin.from("prestasi").select("*");
+    const { data: items } = await query;
 
     if (ctx.profile.role === "koor") {
-      const usersSnap = await adminDb().collection("users").where("division", "==", ctx.profile.division || "").get();
-      const users = usersSnap.docs.map((d) => ({ uid: d.id, ...d.data() }));
-      return NextResponse.json({ items, users });
+      const { data: usersData } = await supabaseAdmin
+        .from("profiles")
+        .select("*")
+        .eq("division", ctx.profile.division || "");
+      const users = (usersData || []).map((r) => ({ ...r, uid: r.id }));
+      return NextResponse.json({ items: items || [], users });
     }
 
-    return NextResponse.json({ items, users: [] });
+    return NextResponse.json({ items: items || [], users: [] });
   } catch (error) {
     return toJsonError(error);
   }
@@ -47,8 +48,9 @@ export async function POST(req: NextRequest) {
       attachment: String(body.attachment || ""),
       createdAt: new Date().toISOString(),
     };
-    const ref = await adminDb().collection("prestasi").add(payload);
-    return NextResponse.json({ ok: true, id: ref.id });
+    const { data: row, error } = await supabaseAdmin.from("prestasi").insert(payload).select("id").single();
+    if (error) throw new Error(error.message);
+    return NextResponse.json({ ok: true, id: row.id });
   } catch (error) {
     return toJsonError(error);
   }

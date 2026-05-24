@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import { adminDb } from "@/lib/server/firebaseAdmin";
+import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
 
 export async function GET() {
-  const snap = await adminDb().collection("publicMembers").get();
-  const rows = snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => String((a as { name?: string }).name || "").localeCompare(String((b as { name?: string }).name || "")));
-  return NextResponse.json({ rows });
+  const { data } = await supabaseAdmin
+    .from("public_members")
+    .select("*")
+    .order("name", { ascending: true });
+
+  return NextResponse.json({ rows: data || [] });
 }

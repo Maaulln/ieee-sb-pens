@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminDb } from "@/lib/server/firebaseAdmin";
+import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
 import { assertKoor, getRequestContext, toJsonError } from "@/lib/server/dashboardApi";
 
 type PublicationPayload = {
@@ -14,11 +14,11 @@ export async function GET(req: NextRequest) {
   try {
     const ctx = await getRequestContext(req);
     assertKoor(ctx);
-    const snap = await adminDb().collection("landingPublications").get();
-    const rows = snap.docs
-      .map((d) => ({ id: d.id, ...d.data() }))
-      .sort((a, b) => Number(String((b as { year?: string }).year || "0")) - Number(String((a as { year?: string }).year || "0")));
-    return NextResponse.json({ rows });
+    const { data: rows } = await supabaseAdmin
+      .from("landing_publications")
+      .select("*")
+      .order("year", { ascending: false });
+    return NextResponse.json({ rows: rows || [] });
   } catch (error) {
     return toJsonError(error);
   }
@@ -46,8 +46,9 @@ export async function POST(req: NextRequest) {
       updatedByRole: ctx.profile.role,
     };
 
-    const ref = await adminDb().collection("landingPublications").add(payload);
-    return NextResponse.json({ ok: true, id: ref.id });
+    const { data: row, error } = await supabaseAdmin.from("landing_publications").insert(payload).select("id").single();
+    if (error) throw new Error(error.message);
+    return NextResponse.json({ ok: true, id: row.id });
   } catch (error) {
     return toJsonError(error);
   }

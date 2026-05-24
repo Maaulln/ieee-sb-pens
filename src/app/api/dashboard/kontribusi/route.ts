@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminDb } from "@/lib/server/firebaseAdmin";
+import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
 import { assertKoor, getRequestContext, toJsonError } from "@/lib/server/dashboardApi";
 
 export async function GET(req: NextRequest) {
@@ -8,31 +8,27 @@ export async function GET(req: NextRequest) {
 
     if (ctx.profile.role === "koor") {
       const division = ctx.profile.division || "";
-      const [eventsSnap, usersSnap, kontribusiSnap] = await Promise.all([
-        adminDb().collection("events").where("division", "==", division).get(),
-        adminDb().collection("users").where("division", "==", division).get(),
-        adminDb().collection("kontribusi").where("division", "==", division).get(),
+      const [eventsRes, usersRes, kontribusiRes] = await Promise.all([
+        supabaseAdmin.from("events").select("*").eq("division", division),
+        supabaseAdmin.from("profiles").select("*").eq("division", division),
+        supabaseAdmin.from("kontribusi").select("*").eq("division", division),
       ]);
       return NextResponse.json({
-        events: eventsSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
-        users: usersSnap.docs.map((d) => ({ uid: d.id, ...d.data() })),
-        rows: kontribusiSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+        events: eventsRes.data || [],
+        users: (usersRes.data || []).map((r) => ({ ...r, uid: r.id })),
+        rows: kontribusiRes.data || [],
       });
     }
 
-    const [eventsSnap, kontribusiSnap] = await Promise.all([
-      adminDb().collection("events").get(),
-      adminDb().collection("kontribusi").where("userId", "==", ctx.uid).get(),
+    const [eventsRes, kontribusiRes] = await Promise.all([
+      supabaseAdmin.from("events").select("*"),
+      supabaseAdmin.from("kontribusi").select("*").eq("userId", ctx.uid),
     ]);
 
     return NextResponse.json({
-      events: eventsSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
-      users: [
-        {
-          ...ctx.profile,
-        },
-      ],
-      rows: kontribusiSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+      events: eventsRes.data || [],
+      users: [{ ...ctx.profile }],
+      rows: kontribusiRes.data || [],
     });
   } catch (error) {
     return toJsonError(error);
@@ -50,31 +46,33 @@ export async function POST(req: NextRequest) {
       catatan: string;
     };
 
-    const existing = await adminDb()
-      .collection("kontribusi")
-      .where("division", "==", ctx.profile.division || "")
-      .where("eventId", "==", String(body.eventId || ""))
-      .where("userId", "==", String(body.userId || ""))
+    const { data: existing } = await supabaseAdmin
+      .from("kontribusi")
+      .select("id")
+      .eq("division", ctx.profile.division || "")
+      .eq("eventId", String(body.eventId || ""))
+      .eq("userId", String(body.userId || ""))
       .limit(1)
-      .get();
+      .single();
 
-    if (!existing.empty) {
-      await existing.docs[0]!.ref.update({
+    if (existing) {
+      await supabaseAdmin.from("kontribusi").update({
         hadir: Boolean(body.hadir),
         catatan: String(body.catatan || ""),
-      });
-      return NextResponse.json({ ok: true, id: existing.docs[0]!.id, mode: "update" });
+      }).eq("id", existing.id);
+      return NextResponse.json({ ok: true, id: existing.id, mode: "update" });
     }
 
-    const ref = await adminDb().collection("kontribusi").add({
+    const { data: row, error } = await supabaseAdmin.from("kontribusi").insert({
       eventId: String(body.eventId || ""),
       userId: String(body.userId || ""),
       division: ctx.profile.division || "",
       hadir: Boolean(body.hadir),
       catatan: String(body.catatan || ""),
       createdAt: new Date().toISOString(),
-    });
-    return NextResponse.json({ ok: true, id: ref.id, mode: "create" });
+    }).select("id").single();
+    if (error) throw new Error(error.message);
+    return NextResponse.json({ ok: true, id: row.id, mode: "create" });
   } catch (error) {
     return toJsonError(error);
   }

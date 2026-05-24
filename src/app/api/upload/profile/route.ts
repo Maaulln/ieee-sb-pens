@@ -1,7 +1,7 @@
 import { createHash } from "crypto";
 import { NextResponse } from "next/server";
 import { getCloudinaryConfig } from "@/lib/server/cloudinary";
-import { adminAuth } from "@/lib/server/firebaseAdmin";
+import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
 
 export const runtime = "nodejs";
 
@@ -25,7 +25,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const decoded = await adminAuth().verifyIdToken(token);
+  const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
+  if (error || !user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   const form = await req.formData();
   const file = form.get("file");
@@ -37,7 +40,7 @@ export async function POST(req: Request) {
   if (!uid) {
     return NextResponse.json({ error: "UID tidak valid." }, { status: 400 });
   }
-  if (decoded.uid !== uid) {
+  if (user.id !== uid) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   if (!file.type.startsWith("image/")) {
@@ -50,11 +53,7 @@ export async function POST(req: Request) {
   const timestamp = String(Math.floor(Date.now() / 1000));
   const folder = `ieee-sb-pens/profiles/${uid}`;
   const publicId = `${uid}-${Date.now()}`;
-  const paramsToSign = {
-    folder,
-    public_id: publicId,
-    timestamp,
-  };
+  const paramsToSign = { folder, public_id: publicId, timestamp };
   const signature = signUpload(paramsToSign, config.apiSecret);
 
   const cloudinaryForm = new FormData();

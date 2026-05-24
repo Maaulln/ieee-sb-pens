@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminDb } from "@/lib/server/firebaseAdmin";
+import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
 import { assertKoor, getRequestContext, toJsonError } from "@/lib/server/dashboardApi";
 
 type PublicationPatch = {
@@ -29,7 +29,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (body.href !== undefined) patch.href = String(body.href || "").trim();
     if (body.published !== undefined) patch.published = Boolean(body.published);
 
-    await adminDb().collection("landingPublications").doc(id).update(patch);
+    await supabaseAdmin.from("landing_publications").update(patch).eq("id", id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return toJsonError(error);
@@ -41,7 +41,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     const ctx = await getRequestContext(req);
     assertKoor(ctx);
     const { id } = await params;
-    await adminDb().collection("landingPublications").doc(id).delete();
+    await supabaseAdmin.from("landing_publications").delete().eq("id", id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return toJsonError(error);

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminDb } from "@/lib/server/firebaseAdmin";
+import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
 import { getRequestContext, toJsonError } from "@/lib/server/dashboardApi";
 
 export async function PATCH(req: NextRequest) {
@@ -13,16 +13,14 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Tidak ada perubahan." }, { status: 400 });
     }
 
-    await adminDb().collection("users").doc(ctx.uid).set(patch, { merge: true });
-    await adminDb().collection("publicMembers").doc(ctx.uid).set(
-      {
-        ...(body.name !== undefined ? { name: String(body.name || "").trim() } : {}),
-        ...(body.photoURL !== undefined ? { photoURL: String(body.photoURL || "") } : {}),
-        role: ctx.profile.role === "koor" ? "Koordinator" : "Anggota",
-        division: ctx.profile.division || "",
-      },
-      { merge: true },
-    );
+    await supabaseAdmin.from("profiles").update(patch).eq("id", ctx.uid);
+    await supabaseAdmin.from("public_members").upsert({
+      id: ctx.uid,
+      ...(body.name !== undefined ? { name: String(body.name || "").trim() } : {}),
+      ...(body.photoURL !== undefined ? { photoURL: String(body.photoURL || "") } : {}),
+      role: ctx.profile.role === "koor" ? "Koordinator" : "Anggota",
+      division: ctx.profile.division || "",
+    });
 
     return NextResponse.json({ ok: true });
   } catch (error) {

@@ -1,22 +1,27 @@
 import { NextResponse } from "next/server";
-import { adminDb } from "@/lib/server/firebaseAdmin";
+import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
 
 const DOC_ID = "main";
 
 export async function GET() {
-  const snap = await adminDb().collection("landingOverview").doc(DOC_ID).get();
-  if (!snap.exists) {
+  const { data } = await supabaseAdmin
+    .from("landing_overview")
+    .select("*")
+    .eq("id", DOC_ID)
+    .single();
+
+  if (!data) {
     return NextResponse.json({ data: null });
   }
-  const data = snap.data() as { bannerImage?: string; bannerImages?: string[] };
+
   const normalizedBannerImages = Array.isArray(data.bannerImages)
-    ? data.bannerImages.filter(Boolean).slice(0, 3)
+    ? (data.bannerImages as string[]).filter(Boolean).slice(0, 3)
     : data.bannerImage
-      ? [data.bannerImage]
+      ? [data.bannerImage as string]
       : [];
+
   return NextResponse.json({
     data: {
-      id: snap.id,
       ...data,
       bannerImages: normalizedBannerImages,
       bannerImage: normalizedBannerImages[0] || data.bannerImage || "",

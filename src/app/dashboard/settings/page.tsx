@@ -1,10 +1,9 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { EmailAuthProvider, reauthenticateWithCredential, updatePassword, updateProfile } from "firebase/auth";
 import ActionToast from "@/components/dashboard/ActionToast";
 import { useAuth } from "@/context/AuthContext";
-import { auth } from "@/lib/firebase";
+import { supabase } from "@/lib/supabase";
 import { DASHBOARD_THEME_EVENT, DASHBOARD_THEME_KEY, type DashboardTheme } from "@/lib/theme";
 import { apiRequest } from "@/lib/clientApi";
 
@@ -66,9 +65,6 @@ export default function DashboardSettingsPage() {
         method: "PATCH",
         body: JSON.stringify({ name: cleanedName }),
       });
-      if (auth.currentUser) {
-        await updateProfile(auth.currentUser, { displayName: cleanedName });
-      }
       showToast("Profil berhasil diperbarui.", "success");
     } catch {
       showToast("Gagal memperbarui profil.", "error");
@@ -98,12 +94,12 @@ export default function DashboardSettingsPage() {
       setUploadProgress(20);
       const controller = new AbortController();
       const timeoutId = window.setTimeout(() => controller.abort(), 45000);
-      const token = await auth.currentUser?.getIdToken();
+      const { data: { session } } = await supabase.auth.getSession();
       const response = await fetch("/api/upload/profile", {
         method: "POST",
         body,
         signal: controller.signal,
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        headers: session ? { Authorization: `Bearer ${session.access_token}` } : undefined,
       });
       window.clearTimeout(timeoutId);
       setUploadProgress(85);
@@ -118,9 +114,6 @@ export default function DashboardSettingsPage() {
         method: "PATCH",
         body: JSON.stringify({ photoURL }),
       });
-      if (auth.currentUser) {
-        await updateProfile(auth.currentUser, { photoURL });
-      }
 
       showToast("Foto profil berhasil diupload.", "success");
       setUploadProgress(100);
@@ -171,9 +164,15 @@ export default function DashboardSettingsPage() {
 
     setSavingPassword(true);
     try {
-      const credential = EmailAuthProvider.credential(user.email, currentPassword);
-      await reauthenticateWithCredential(user, credential);
-      await updatePassword(user, newPassword);
+      const { error: reAuthError } = await supabase.auth.signInWithPassword({
+        email: user.email!,
+        password: currentPassword,
+      });
+      if (reAuthError) throw new Error("wrong_password");
+
+      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+      if (updateError) throw updateError;
+
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");

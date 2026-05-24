@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminDb } from "@/lib/server/firebaseAdmin";
+import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
 import { assertKoor, getRequestContext, toJsonError } from "@/lib/server/dashboardApi";
 
 export async function GET(req: NextRequest) {
   try {
     const ctx = await getRequestContext(req);
-    const snap = await adminDb().collection("users").where("division", "==", ctx.profile.division || "").get();
-    const rows = snap.docs.map((d) => ({ docId: d.id, ...d.data() }));
-    return NextResponse.json({ rows });
+    const { data: rows } = await supabaseAdmin
+      .from("profiles")
+      .select("*")
+      .eq("division", ctx.profile.division || "");
+    return NextResponse.json({ rows: (rows || []).map((r) => ({ ...r, docId: r.id })) });
   } catch (error) {
     return toJsonError(error);
   }
@@ -34,15 +36,22 @@ export async function POST(req: NextRequest) {
       createdAt: new Date().toISOString(),
     };
 
-    const docRef = await adminDb().collection("users").add(payload);
-    await adminDb().collection("publicMembers").doc(docRef.id).set({
+    const { data: newRow, error } = await supabaseAdmin
+      .from("profiles")
+      .insert(payload)
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+
+    await supabaseAdmin.from("public_members").insert({
+      id: newRow.id,
       name: payload.name,
       role: payload.role === "koor" ? "Koordinator" : "Anggota",
       division: payload.division,
       photoURL: "",
     });
 
-    return NextResponse.json({ ok: true, id: docRef.id });
+    return NextResponse.json({ ok: true, id: newRow.id });
   } catch (error) {
     return toJsonError(error);
   }

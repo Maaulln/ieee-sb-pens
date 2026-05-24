@@ -6,10 +6,10 @@ import Image from "next/image";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 
 const navItems = [
-  { label: "About",        href: "/#about" },
-  { label: "News",         href: "/#news" },
+  { label: "About",        href: "/about" },
+  { label: "News",         href: "/news" },
   { label: "Achievements", href: "/#achievements" },
-  { label: "Publications", href: "/#publications" },
+  { label: "Publications", href: "/publications" },
   { label: "Membership",   href: "https://www.ieee.org/membership/join", external: true },
 ];
 

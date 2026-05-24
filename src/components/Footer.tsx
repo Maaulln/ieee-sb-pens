@@ -4,7 +4,7 @@ import Image from "next/image";
 const quickLinks = [
   { label: "Home",         href: "/" },
   { label: "News",         href: "/#news" },
-  { label: "About Us",     href: "/#about" },
+  { label: "About Us",     href: "/about" },
   { label: "Achievements", href: "/#achievements" },
   { label: "Publication",  href: "/#publications" },
   { label: "Membership",   href: "https://www.ieee.org/membership/join", external: true },

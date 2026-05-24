@@ -3,15 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { createUserWithEmailAndPassword, sendEmailVerification } from "firebase/auth";
-import { FirebaseError } from "firebase/app";
-import { doc, getDoc, setDoc } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
+import { supabase } from "@/lib/supabase";
 import { DIVISIONS } from "@/lib/dashboard";
 
 export default function RegisterPage() {
-  const router = useRouter();
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -44,60 +39,67 @@ export default function RegisterPage() {
 
     setLoading(true);
     try {
-      const nrpDoc = await getDoc(doc(db, "nrpIndex", form.nrp.trim()));
-      if (nrpDoc.exists()) {
+      const { data: existing } = await supabase
+        .from("nrp_index")
+        .select("nrp")
+        .eq("nrp", form.nrp.trim())
+        .single();
+
+      if (existing) {
         setError("NRP sudah terdaftar.");
         setLoading(false);
         return;
       }
 
-      const credential = await createUserWithEmailAndPassword(auth, form.email, form.password);
-      await sendEmailVerification(credential.user);
-
-      await setDoc(doc(db, "users", credential.user.uid), {
-        name: form.name,
+      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
         email: form.email,
-        nrp: form.nrp,
-        role: form.role,
-        division: form.division,
-        photoURL: "",
-        createdAt: new Date().toISOString(),
+        password: form.password,
       });
 
-      await setDoc(doc(db, "publicMembers", credential.user.uid), {
-        name: form.name,
-        role: form.role === "koor" ? "Koordinator" : "Anggota",
-        division: form.division,
-        photoURL: "",
-      });
+      if (signUpError || !signUpData.user) {
+        const msg = signUpError?.message || "";
+        if (msg.includes("already registered") || msg.includes("already been registered")) {
+          setError("Email sudah terdaftar.");
+        } else {
+          setError(`Gagal mendaftar: ${msg}`);
+        }
+        setLoading(false);
+        return;
+      }
 
-      await setDoc(doc(db, "nrpIndex", form.nrp.trim()), {
-        email: form.email,
-        uid: credential.user.uid,
-        createdAt: new Date().toISOString(),
-      });
+      const uid = signUpData.user.id;
+      const now = new Date().toISOString();
 
-      await auth.signOut();
+      await Promise.all([
+        supabase.from("profiles").insert({
+          id: uid,
+          name: form.name,
+          email: form.email,
+          nrp: form.nrp.trim(),
+          role: form.role,
+          division: form.division,
+          photoURL: "",
+          createdAt: now,
+        }),
+        supabase.from("public_members").insert({
+          id: uid,
+          name: form.name,
+          role: form.role === "koor" ? "Koordinator" : "Anggota",
+          division: form.division,
+          photoURL: "",
+        }),
+        supabase.from("nrp_index").insert({
+          nrp: form.nrp.trim(),
+          email: form.email,
+          uid,
+          createdAt: now,
+        }),
+      ]);
+
+      await supabase.auth.signOut();
       setSuccess(true);
     } catch (err: unknown) {
-      if (err instanceof FirebaseError) {
-        const code = err.code;
-        if (code === "auth/email-already-in-use") {
-          setError("Email sudah terdaftar.");
-        } else if (code === "auth/operation-not-allowed") {
-          setError("Email/Password belum diaktifkan di Firebase Authentication.");
-        } else if (code === "auth/app-not-authorized") {
-          setError("Domain belum diizinkan di Firebase Auth. Tambahkan localhost di Authorized domains.");
-        } else if (code === "auth/api-key-not-valid.-please-pass-a-valid-api-key.") {
-          setError("API key Firebase tidak valid.");
-        } else if (code === "auth/network-request-failed") {
-          setError("Gagal koneksi ke Firebase. Cek internet/VPN.");
-        } else {
-          setError(`Gagal mendaftar: ${code}`);
-        }
-      } else {
-        setError("Gagal mendaftar. Coba lagi.");
-      }
+      setError(err instanceof Error ? err.message : "Gagal mendaftar. Coba lagi.");
     } finally {
       setLoading(false);
     }
@@ -132,7 +134,6 @@ export default function RegisterPage() {
   return (
     <div className="min-h-screen bg-[#08080f] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
-        {/* Logo */}
         <div className="flex flex-col items-center mb-8">
           <Link href="/">
             <Image src="/logo.png" alt="IEEE SB PENS" width={48} height={48} className="brightness-0 invert mb-3" />
@@ -147,7 +148,6 @@ export default function RegisterPage() {
           onSubmit={handleRegister}
           className="bg-[#0d0d1a] border border-white/10 rounded-2xl p-6 md:p-8 space-y-5"
         >
-          {/* Name */}
           <div>
             <label className="block text-white/70 text-sm mb-2">Nama Lengkap</label>
             <input
@@ -161,7 +161,6 @@ export default function RegisterPage() {
             />
           </div>
 
-          {/* NRP */}
           <div>
             <label className="block text-white/70 text-sm mb-2">NRP</label>
             <input
@@ -175,7 +174,6 @@ export default function RegisterPage() {
             />
           </div>
 
-          {/* Email */}
           <div>
             <label className="block text-white/70 text-sm mb-2">Email</label>
             <input
@@ -189,7 +187,6 @@ export default function RegisterPage() {
             />
           </div>
 
-          {/* Role */}
           <div>
             <label className="block text-white/70 text-sm mb-2">Role</label>
             <select
@@ -203,7 +200,6 @@ export default function RegisterPage() {
             </select>
           </div>
 
-          {/* Division */}
           <div>
             <label className="block text-white/70 text-sm mb-2">Divisi</label>
             <select
@@ -220,7 +216,6 @@ export default function RegisterPage() {
             </select>
           </div>
 
-          {/* Password */}
           <div>
             <label className="block text-white/70 text-sm mb-2">Password</label>
             <input
@@ -234,7 +229,6 @@ export default function RegisterPage() {
             />
           </div>
 
-          {/* Confirm Password */}
           <div>
             <label className="block text-white/70 text-sm mb-2">Konfirmasi Password</label>
             <input

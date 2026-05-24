@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import ActionToast from "@/components/dashboard/ActionToast";
 import { useAuth } from "@/context/AuthContext";
 import { apiRequest } from "@/lib/clientApi";
-import { auth } from "@/lib/firebase";
+import { supabase } from "@/lib/supabase";
 
 const inputClass =
   "w-full bg-white/5 border border-white/15 rounded-xl px-4 py-2.5 text-white text-sm placeholder:text-white/30 focus:outline-none focus:border-[#3b3bff] transition-colors";
@@ -111,14 +111,14 @@ export default function LandingOverviewPage() {
 
     setUploading(target);
     try {
-      const token = await auth.currentUser?.getIdToken();
+      const { data: { session } } = await supabase.auth.getSession();
       const body = new FormData();
       body.append("file", file);
       body.append("folderType", "overview");
       const res = await fetch("/api/upload/news-image", {
         method: "POST",
         body,
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        headers: session ? { Authorization: `Bearer ${session.access_token}` } : undefined,
       });
       const data = (await res.json()) as { secureUrl?: string; error?: string };
       if (!res.ok || !data.secureUrl) throw new Error(data.error || "Gagal upload image.");

@@ -1,6 +1,12 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/utils/supabase/middleware";
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
+  const { supabase, supabaseResponse } = createClient(request);
+
+  // Refresh session if expired — must be called before checking cookies
+  await supabase.auth.getUser();
+
   const isAuthenticated = request.cookies.get("sbpens_session")?.value === "1";
   const { pathname } = request.nextUrl;
 
@@ -12,7 +18,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
-  return NextResponse.next();
+  return supabaseResponse;
 }
 
 export const config = {

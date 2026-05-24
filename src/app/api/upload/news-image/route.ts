@@ -1,6 +1,6 @@
 import { createHash } from "crypto";
 import { NextResponse } from "next/server";
-import { adminAuth, adminDb } from "@/lib/server/firebaseAdmin";
+import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
 import { getCloudinaryConfig } from "@/lib/server/cloudinary";
 
 export const runtime = "nodejs";
@@ -25,13 +25,20 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const decoded = await adminAuth().verifyIdToken(token);
-  const userSnap = await adminDb().collection("users").doc(decoded.uid).get();
-  if (!userSnap.exists) {
+  const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
+  if (error || !user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { data: profile } = await supabaseAdmin
+    .from("profiles")
+    .select("division")
+    .eq("id", user.id)
+    .single();
+  if (!profile) {
     return NextResponse.json({ error: "Profil pengguna tidak ditemukan." }, { status: 404 });
   }
-  const userData = userSnap.data() as { role?: string; division?: string };
-  if ((userData.division || "").toLowerCase() !== "web developer") {
+  if ((profile.division || "").toLowerCase() !== "web developer") {
     return NextResponse.json({ error: "Hanya divisi Web Developer yang bisa upload gambar news." }, { status: 403 });
   }
 

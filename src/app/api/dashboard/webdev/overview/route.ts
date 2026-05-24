@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminDb } from "@/lib/server/firebaseAdmin";
+import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
 import { assertWebDevDivision, getRequestContext, toJsonError } from "@/lib/server/dashboardApi";
 
 const DOC_ID = "main";
@@ -8,11 +8,11 @@ export async function GET(req: NextRequest) {
   try {
     const ctx = await getRequestContext(req);
     assertWebDevDivision(ctx);
-    const snap = await adminDb().collection("landingOverview").doc(DOC_ID).get();
-    if (!snap.exists) {
+    const { data } = await supabaseAdmin.from("landing_overview").select("*").eq("id", DOC_ID).single();
+    if (!data) {
       return NextResponse.json({ data: null });
     }
-    return NextResponse.json({ data: { id: snap.id, ...snap.data() } });
+    return NextResponse.json({ data });
   } catch (error) {
     return toJsonError(error);
   }
@@ -29,18 +29,16 @@ export async function PATCH(req: NextRequest) {
         ? [String(body.bannerImage).trim()]
         : [];
 
-    await adminDb().collection("landingOverview").doc(DOC_ID).set(
-      {
-        ...body,
-        bannerImages: normalizedBannerImages,
-        bannerImage: normalizedBannerImages[0] || "",
-        updatedAt: new Date().toISOString(),
-        updatedBy: ctx.uid,
-        updatedByName: ctx.profile.name,
-        updatedByRole: ctx.profile.role,
-      },
-      { merge: true },
-    );
+    await supabaseAdmin.from("landing_overview").upsert({
+      id: DOC_ID,
+      ...body,
+      bannerImages: normalizedBannerImages,
+      bannerImage: normalizedBannerImages[0] || "",
+      updatedAt: new Date().toISOString(),
+      updatedBy: ctx.uid,
+      updatedByName: ctx.profile.name,
+      updatedByRole: ctx.profile.role,
+    });
     return NextResponse.json({ ok: true });
   } catch (error) {
     return toJsonError(error);

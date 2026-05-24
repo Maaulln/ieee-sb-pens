@@ -17,19 +17,15 @@ type PublicationItem = {
 
 export default function PublicationsSection() {
   const [items, setItems] = useState<PublicationItem[]>([]);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const run = async () => {
-      setLoading(true);
       try {
         const res = await fetch("/api/public/publications");
         const data = (await res.json()) as { rows?: PublicationItem[] };
         setItems(data.rows || []);
       } catch {
         setItems([]);
-      } finally {
-        setLoading(false);
       }
     };
     run();
