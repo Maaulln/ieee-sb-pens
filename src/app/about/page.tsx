@@ -131,7 +131,6 @@ export default function AboutPage() {
             priority
           />
           <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/50 to-black" />
-          <div className="absolute inset-0 opacity-25" style={{ backgroundImage: "url('/noise.png')", backgroundSize: "200px" }} />
         </div>
         <div className="relative w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pb-8 md:pb-14">
           <h1

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
+import { supabasePublic as supabaseAdmin } from "@/lib/server/supabasePublic";
 import { parseEventDate } from "@/lib/dashboard";
 
 export async function GET() {

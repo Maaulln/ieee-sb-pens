@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
+import { supabasePublic as supabaseAdmin } from "@/lib/server/supabasePublic";
 
 export async function GET() {
   const { data: rows } = await supabaseAdmin

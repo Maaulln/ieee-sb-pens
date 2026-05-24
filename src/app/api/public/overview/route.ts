@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { supabaseAdmin } from "@/lib/server/supabaseAdmin";
+import { supabasePublic as supabaseAdmin } from "@/lib/server/supabasePublic";
 
 const DOC_ID = "main";
 
